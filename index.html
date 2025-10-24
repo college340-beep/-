@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8">
+  <title>معلومات الشركة باللغة العربية</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      direction: rtl;
+      text-align: center;
+      padding: 50px;
+    }
+    #price, #marketcap, #summary, #loading {
+      font-size: 28px;
+      margin-top: 20px;
+      font-weight: bold;
+    }
+    #summary { color: #004d40; }
+    #description {
+      margin-top: 20px;
+      font-size: 14px;
+      white-space: pre-wrap;
+      text-align: justify;
+      line-height: 2;
+      max-width: 800px;
+      margin-left: auto;
+      margin-right: auto;
+      color: #333;
+    }
+    #twitterLink, #yahooLink {
+      display: block;
+      margin-top: 30px;
+      font-size: 22px;
+      text-decoration: underline;
+    }
+    #twitterLink { color: #1da1f2; }
+    #yahooLink { color: #8b008b; }
+    input { font-size: 18px; padding: 10px; width: 200px; }
+  </style>
+</head>
+<body>
+
+  <h2>أدخل رمز السهم</h2>
+  <input id="ticker" type="text" placeholder="مثلاً: AAPL أو TSLA" autofocus>
+  <div id="loading"></div>
+  <div id="price"></div>
+  <div id="marketcap"></div>
+  <a id="yahooLink" href="#" target="_blank">عرض صفحة الشركة على Yahoo Finance (بالعربية)</a>
+  <a id="twitterLink" href="#" target="_blank"></a>
+  <div id="summary"></div>
+  <div id="description"></div>
+
+  <script>
+    const apiKey = "W8mnJV2iH6DlhmzAgGjfypEqnL9ysSJY";
+
+    document.getElementById('ticker').addEventListener('keydown', function(event) {
+      if(event.key === 'Enter') fetchData();
+    });
+
+    async function fetchData() {
+      const ticker = document.getElementById('ticker').value.trim().toUpperCase();
+      const priceOutput = document.getElementById("price");
+      const capOutput = document.getElementById("marketcap");
+      const summaryOutput = document.getElementById("summary");
+      const descOutput = document.getElementById("description");
+      const twitterLink = document.getElementById("twitterLink");
+      const yahooLink = document.getElementById("yahooLink");
+      const loading = document.getElementById("loading");
+
+      if (!ticker) { alert("رجاءً أدخل رمز السهم."); return; }
+
+      priceOutput.textContent = "";
+      capOutput.textContent = "";
+      summaryOutput.textContent = "";
+      descOutput.textContent = "";
+      twitterLink.textContent = "";
+      twitterLink.href = "#";
+      loading.textContent = "⏳ جاري جلب البيانات...";
+
+      try {
+        const profileRes = await fetch(`https://financialmodelingprep.com/api/v3/profile/${ticker}?apikey=${apiKey}`);
+        const profileData = await profileRes.json();
+
+        if (!profileData || profileData.length === 0) {
+          loading.textContent = "";
+          descOutput.textContent = "لا توجد بيانات لهذا السهم.";
+          return;
+        }
+
+        const { description, price, mktCap } = profileData[0];
+
+        priceOutput.textContent = price ? `سعر السهم: ${price} دولار` : "";
+        capOutput.textContent = mktCap ? `القيمة السوقية: ${formatMarketCap(mktCap)}` : "";
+
+        if (description) {
+          const translatedDesc = await translateText(description, 'ar');
+          descOutput.textContent = translatedDesc;
+          summaryOutput.textContent = "ملخص: " + extractSummary(translatedDesc);
+        } else {
+          descOutput.textContent = "لا يوجد وصف متاح لهذا السهم.";
+        }
+
+        yahooLink.href = `https://translate.google.com/translate?hl=ar&sl=en&u=${encodeURIComponent(`https://finance.yahoo.com/quote/${ticker}/profile`)}`;
+        twitterLink.href = `https://twitter.com/search?q=%24${ticker}&src=typed_query`;
+        twitterLink.textContent = `عرض نتائج تويتر لـ ${ticker}`;
+
+        loading.textContent = "";
+      } catch (err) {
+        loading.textContent = "";
+        priceOutput.textContent = "حدث خطأ أثناء جلب البيانات.";
+        console.error(err);
+      }
+    }
+
+    async function translateText(text, targetLang) {
+      const maxLen = 500;
+      const chunks = [];
+      for (let i = 0; i < text.length; i += maxLen) {
+        chunks.push(text.slice(i, i + maxLen));
+      }
+      const translatedChunks = [];
+      for (let chunk of chunks) {
+        try {
+          const res = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(chunk)}&langpair=en|${targetLang}`);
+          const data = await res.json();
+          translatedChunks.push(data.responseData.translatedText || chunk);
+        } catch {
+          translatedChunks.push(chunk);
+        }
+      }
+      return translatedChunks.join(" ");
+    }
+
+    function formatMarketCap(value) {
+      if (value >= 1e12) return (value / 1e12).toFixed(2) + " تريليون";
+      if (value >= 1e9) return (value / 1e9).toFixed(2) + " مليار";
+      if (value >= 1e6) return (value / 1e6).toFixed(2) + " مليون";
+      return value.toLocaleString();
+    }
+
+    function extractSummary(text) {
+      const sentences = text.split(/[.!؟]/).map(s => s.trim()).filter(s => s.length > 30);
+      return sentences[0] ? sentences[0] + "." : "لم يتم العثور على ملخص.";
+    }
+  </script>
+
+</body>
+</html>
